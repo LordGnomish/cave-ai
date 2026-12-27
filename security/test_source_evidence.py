@@ -117,6 +117,17 @@ class SourceEvidenceTests(unittest.TestCase):
     def test_duplicate_json_key_rejected(self):
         self.prepare();(self.evidence/SBOM).write_text('{"components":[],"components":[]}')
         with self.assertRaises(GuardError):self.finalize()
+    def test_nonfinite_json_tokens_rejected_even_in_uninspected_fields(self):
+        self.prepare();d=bom(self.commit);d['metadata']['properties']=[{'name':'synthetic','value':1}]
+        for token in ('NaN','Infinity','-Infinity','1e999','-1e999'):
+            with self.subTest(token=token):
+                raw=json.dumps(d).replace('"value": 1','"value": '+token)
+                (self.evidence/SBOM).write_text(raw)
+                with self.assertRaises(GuardError):self.finalize()
+                self.assertEqual(read_json(self.evidence/MANIFEST,1_000_000)['phase'],'prepared')
+    def test_finite_json_numbers_still_supported(self):
+        p=self.evidence/'finite.json';p.write_text('{"ordinary":1.25,"small":-1e-10,"large":1e300}')
+        self.assertEqual(read_json(p,4096),{'ordinary':1.25,'small':-1e-10,'large':1e300})
     def test_missing_sbom_file_denied(self):
         self.prepare()
         with self.assertRaises((GuardError,OSError)):self.finalize()

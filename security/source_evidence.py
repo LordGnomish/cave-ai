@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path, PurePosixPath
 import re
 import stat
@@ -62,7 +63,11 @@ def read_json(path: Path, limit: int) -> dict:
         return out
     def no_constant(_):
         raise GuardError('nonfinite evidence JSON')
-    obj=json.loads(read_file(path,limit).decode('utf-8'),object_pairs_hook=pairs,parse_constant=no_constant)
+    def finite_float(value):
+        number=float(value)
+        require(math.isfinite(number),'nonfinite evidence JSON')
+        return number
+    obj=json.loads(read_file(path,limit).decode('utf-8'),object_pairs_hook=pairs,parse_constant=no_constant,parse_float=finite_float)
     require(type(obj) is dict,'evidence JSON object required')
     return obj
 
