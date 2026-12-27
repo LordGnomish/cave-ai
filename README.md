@@ -65,4 +65,4 @@ Only exact generated fictional dataset rows are accepted. Reports contain aggreg
 
 Read [Privacy](docs/PRIVACY.md), [model card template](docs/MODEL_CARD.md) and [contribution guidance](AGENTS.md). CI is public GitHub-hosted and synthetic only; no private runner or home-network access.
 
-**License:** selection is pending the repository owner's licensing policy. No license grant or third-party model redistribution is implied.
+**License:** Apache License 2.0 for the first-party code and documentation; see [LICENSE](LICENSE). Third-party software, model weights and data retain their own licenses. No model redistribution permission is implied.
