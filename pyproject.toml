@@ -1,0 +1,6 @@
+[project]
+name = "cave-ai"
+version = "0.1.0"
+description = "Synthetic research reference for a local read-only smart-home intent model"
+requires-python = ">=3.11"
+dependencies = []

@@ -1,0 +1,41 @@
+name: Cave AI synthetic research CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Stdlib tests, deterministic families and oracle pipeline
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -c 'import sys; assert sys.version_info >= (3, 11)'
+          python3 -m unittest discover -s tests -v
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          python3 -m cave_ai.dataset --out "$tmp/a"
+          python3 -m cave_ai.dataset --out "$tmp/b"
+          diff -r "$tmp/a" "$tmp/b"
+          test ! -f "$tmp/a/mlx-chat/eval.jsonl"
+          python3 -m cave_ai.evaluate --dataset "$tmp/a/eval.jsonl" --oracle-fixture > "$tmp/oracle.json"
+          python3 - "$tmp/oracle.json" <<'PY'
+          import json, pathlib, sys
+          result=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          assert result["mode"]=="fixture_oracle_only_not_model_evaluation"
+          assert result["total"]==32
+          assert result["parsed"]==32
+          assert result["exact_proposal_matches"]==32
+          assert result["expected_gate_matches"]==32
+          print("Fixture oracle: 32/32; not model evaluation")
+          PY
