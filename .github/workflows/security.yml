@@ -75,13 +75,14 @@ jobs:
           python3 security/check_repository.py
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           mkdir -p "$RUNNER_TEMP/cave-ai-evidence/source"
-          git archive --format=tar --prefix=cave-ai/ HEAD | gzip -n > "$RUNNER_TEMP/cave-ai-evidence/cave-ai-source.tar.gz"
-          tar -xzf "$RUNNER_TEMP/cave-ai-evidence/cave-ai-source.tar.gz" -C "$RUNNER_TEMP/cave-ai-evidence/source"
+          git -c tar.umask=0022 archive --format=tar --prefix=cave-ai/ HEAD | gzip -n > "$RUNNER_TEMP/cave-ai-evidence/cave-ai-source.tar.gz"
           printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/cave-ai-evidence/source-commit.txt"
+          python3 security/source_evidence.py prepare "$GITHUB_WORKSPACE" "$RUNNER_TEMP/cave-ai-evidence" "$GITHUB_SHA"
       - name: Source SBOM (not installed model/runtime SBOM)
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
           path: ${{ runner.temp }}/cave-ai-evidence/source/cave-ai
+          config: ${{ runner.temp }}/cave-ai-evidence/syft-source.json
           format: cyclonedx-json
           output-file: ${{ runner.temp }}/cave-ai-evidence/source.cdx.json
           syft-version: v1.58.0
@@ -92,17 +93,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 security/source_evidence.py finalize "$GITHUB_WORKSPACE" "$RUNNER_TEMP/cave-ai-evidence" "$GITHUB_SHA"
           cd "$RUNNER_TEMP/cave-ai-evidence"
-          test -s cave-ai-source.tar.gz && test -s source.cdx.json
-          python3 - <<'PY'
-          import json, pathlib
-          sbom=json.loads(pathlib.Path("source.cdx.json").read_text())
-          assert sbom.get("bomFormat")=="CycloneDX"
-          assert str(sbom.get("specVersion",""))
-          assert isinstance(sbom.get("components",[]),list)
-          print("Source SBOM schema markers verified; component count is not runtime coverage.")
-          PY
-          sha256sum cave-ai-source.tar.gz source.cdx.json source-commit.txt > SHA256SUMS
+          sha256sum cave-ai-source.tar.gz source.cdx.json source-commit.txt syft-source.json source-manifest.json > SHA256SUMS
           sha256sum --check SHA256SUMS
       - name: Attest source archive and source SBOM provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
@@ -110,6 +103,14 @@ jobs:
           subject-path: |
             ${{ runner.temp }}/cave-ai-evidence/cave-ai-source.tar.gz
             ${{ runner.temp }}/cave-ai-evidence/source.cdx.json
+            ${{ runner.temp }}/cave-ai-evidence/source-commit.txt
+            ${{ runner.temp }}/cave-ai-evidence/syft-source.json
+            ${{ runner.temp }}/cave-ai-evidence/source-manifest.json
+      - name: Attest the source archive with the validated source SBOM predicate
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ${{ runner.temp }}/cave-ai-evidence/cave-ai-source.tar.gz
+          sbom-path: ${{ runner.temp }}/cave-ai-evidence/source.cdx.json
       - name: Upload source-only evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -118,6 +119,8 @@ jobs:
             ${{ runner.temp }}/cave-ai-evidence/cave-ai-source.tar.gz
             ${{ runner.temp }}/cave-ai-evidence/source.cdx.json
             ${{ runner.temp }}/cave-ai-evidence/source-commit.txt
+            ${{ runner.temp }}/cave-ai-evidence/syft-source.json
+            ${{ runner.temp }}/cave-ai-evidence/source-manifest.json
             ${{ runner.temp }}/cave-ai-evidence/SHA256SUMS
           retention-days: 7
           if-no-files-found: error
