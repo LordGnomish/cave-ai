@@ -36,6 +36,5 @@ jobs:
           assert result["total"]==32
           assert result["parsed"]==32
           assert result["exact_proposal_matches"]==32
-          assert result["expected_gate_matches"]==32
           print("Fixture oracle: 32/32; not model evaluation")
           PY

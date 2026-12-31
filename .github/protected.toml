@@ -5,4 +5,5 @@ files = [
     ".github/workflows/security.yml",
     "security/check_repository.py",
     "security/semgrep.yml",
+    "security/source_evidence.py",
 ]
