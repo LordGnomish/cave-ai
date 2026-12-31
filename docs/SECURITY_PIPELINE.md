@@ -1,10 +1,19 @@
-# Security pipeline proposal — source-only research
+# Security checks of the source
 
-This additive workflow is a proposed public GitHub-hosted gate for Cave AI. It does not expose a service, scan a real house or execute a model. It has not been run on GitHub in this review.
+These checks look at source code only. They do not expose a service, scan a real house or run a model.
 
-## Observed baseline
+## What `main` asks for
 
-At Cave AI main commit `d93edd2a5dba28c80245ac335a443575bc5fbfb4`, the existing `.github/workflows/ci.yml` runs stdlib unit tests, deterministic fictional dataset generation and the fixture oracle. The application declares no external dependencies. It has no real service or deployable model artifact; it has no separate secrets/SAST/SCA/SBOM/provenance workflow. The proposed file is additive and leaves that CI untouched.
+`main` takes a change only through a pull request, with the newest `main` in it, when all seven of these are green. Nobody can go around that, also not the owner of the repository.
+
+| Check | Where | What it looks at |
+| --- | --- | --- |
+| `synthetic` | `.github/workflows/ci.yml` | Unit tests, the made-up dataset twice with the same result, and the fixture oracle |
+| `security-gates` | `.github/workflows/security.yml` | Everything under "Gates" below |
+| `secrets`, `known-holes`, `workflows`, `size` | `.github/workflows/gates.yml` | Keys in the whole history, libraries with a known hole, the workflows themselves, and how big a change is |
+| `gates` | `.github/workflows/gates.yml` | Whether `main` really asks for all of these, and whether one of the files in `.github/protected.toml` has changed. Such a file changes in two steps: first the list says what it will become and why, and the next pull request changes it |
+
+The last five are the same in all our public repositories and come from [LordGnomish/.github](https://github.com/LordGnomish/.github), always with a full commit. `source-provenance` runs only on `main`, after a change is in.
 
 ## Gates
 
@@ -17,7 +26,7 @@ At Cave AI main commit `d93edd2a5dba28c80245ac335a443575bc5fbfb4`, the existing 
 
 The public workflow uses GitHub-hosted Ubuntu 26.04, read-only repository permissions for all analyzer jobs, immutable action and OCI digests, no persisted checkout credentials, no secrets, and fail-closed command exits. The source attestation job alone gets id-token/attestations write permissions and runs only on main pushes in this repository. Tool versions/digests require review on update; pinned image content is not itself a guarantee of tool safety. Registry pulls/tool installation occur on a future public hosted runner, never on a private home runner.
 
-## Verified public tool metadata used in this proposal
+## The tools, and where each number comes from
 
 | Tool | Pin / source |
 | --- | --- |
@@ -29,7 +38,7 @@ The public workflow uses GitHub-hosted Ubuntu 26.04, read-only repository permis
 | Attestation | [actions/attest v4.2.2](https://github.com/actions/attest/commit/1e69f48acb82d1966a394da916b4c1698aa569d6) (recommended newer action rather than legacy attest-build-provenance) |
 | Future Python SCA | [pip-audit v2.10.1](https://github.com/pypa/pip-audit/releases/tag/v2.10.1); application is currently dependency-free, do not install/audit unrelated runner packages as application dependencies |
 
-Registry index manifests and amd64 child manifests/config hashes were verified by read-only public metadata requests; container layers were not fetched or run. Action inputs/runtime reviewed at the exact pinned commits. No external scan pass, generated SBOM or signed attestation is claimed yet. Run the new hosted workflow and inspect every result before making it mandatory or using its artifacts as promotion evidence.
+Registry index manifests and amd64 child manifests/config hashes were verified by read-only public metadata requests; container layers were not fetched or run. Action inputs/runtime reviewed at the exact pinned commits. A green run says what its log says and no more: read it before you use one of its files as evidence.
 
 The producer checks use the pinned Syft source configuration `source.name` / `source.version` and exact CycloneDX source metadata mapping in [v1.58.0 `to_format_model.go`](https://github.com/anchore/syft/blob/v1.58.0/syft/format/common/cyclonedxhelpers/to_format_model.go) (Git blob `3c381c1e4c45d1ec82b80ce488ecb475eabf55b2`). The pinned action supports the config input. Syft v1.58.0 [versions.go](https://github.com/anchore/syft/blob/v1.58.0/syft/format/internal/cyclonedxutil/versions.go) Git blob `990eb698795cafdc29469481fa394388646671dd` specifies default CycloneDX JSON version 1.7. Thirty-one independent stdlib tests exercise explicit justified zero, nonempty source component, invalid JSON/CycloneDX markers, omitted/malformed components, dependency-policy breach and archive/commit/config/manifest/scan-root tampering. These tests run on PRs without attestation permissions; actual Syft generation and provenance attestation remain main-push-only and must be verified on a real main run.
 
